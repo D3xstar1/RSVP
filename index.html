@@ -155,9 +155,13 @@
                 }]);
 
             if (error) {
-                alert("Error saving RSVP");
-                return;
-            }
+  if (error.message.includes("unique_phone")) {
+    alert("⚠️ This phone number has already RSVP'd!");
+  } else {
+    alert("Error saving RSVP");
+  }
+  return;
+}
 
             // Only update dish count if attending
             if (attending) {
