@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Birthday Potluck RSVP 🎉</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        
+        .container {
+            background: #1e293b;
+            padding: 30px;
+            border-radius: 12px;
+            width: 400px;
+        }
+        
+        h2 {
+            text-align: center;
+        }
+        
+        input,
+        select,
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 6px;
+            border: none;
+        }
+        
+        button {
+            background: #22c55e;
+            color: white;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #16a34a;
+        }
+        
+        .radio-group {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>🎉 Birthday Potluck RSVP</h2>
+
+        <input type="text" id="name" placeholder="Your Name" />
+
+        <input type="tel" id="phone" placeholder="Phone Number" />
+
+        <div class="radio-group">
+            <label>Will you attend?</label><br>
+            <input type="radio" name="attending" value="yes" onclick="toggleDish(true)"> Yes
+            <input type="radio" name="attending" value="no" onclick="toggleDish(false)"> No
+        </div>
+
+        <select id="dish" disabled>
+    <option value="">Select dish</option>
+  </select>
+
+        <button onclick="submitForm()">Submit RSVP</button>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://uvsyvbublihlrgquhuhk.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_xWgNXSaO5gpeDq0dFBFzqQ_zbWmjW-4";
+
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        function toggleDish(isAttending) {
+            document.getElementById("dish").disabled = !isAttending;
+        }
+
+        async function loadDishes() {
+            const {
+                data
+            } = await supabaseClient
+                .from("dish_options")
+                .select("*")
+                .order("category");
+
+            const select = document.getElementById("dish");
+            select.innerHTML = "";
+
+            let currentCategory = "";
+            let optgroup;
+
+            data.forEach(dish => {
+
+                if (dish.category !== currentCategory) {
+                    optgroup = document.createElement("optgroup");
+                    optgroup.label = dish.category;
+                    select.appendChild(optgroup);
+                    currentCategory = dish.category;
+                }
+
+                const option = document.createElement("option");
+                option.value = dish.dish_name;
+
+                if (dish.current_count >= dish.max_slots) {
+                    option.disabled = true;
+                    option.textContent = `${dish.dish_name} (Full ❌)`;
+                } else {
+                    option.textContent = dish.dish_name;
+                }
+
+                optgroup.appendChild(option);
+            });
+        }
+
+        async function submitForm() {
+            const name = document.getElementById("name").value;
+            const phone = document.getElementById("phone").value;
+            const dish = document.getElementById("dish").value;
+
+            const attendingValue = document.querySelector('input[name="attending"]:checked');
+
+            if (!name || !phone || !attendingValue) {
+                alert("Please fill all required fields");
+                return;
+            }
+
+            const attending = attendingValue.value === "yes";
+
+            if (attending && !dish) {
+                alert("Please select a dish");
+                return;
+            }
+
+            // Save RSVP
+            const {
+                error
+            } = await supabaseClient
+                .from("rsvp_dishes")
+                .insert([{
+                    name,
+                    phone,
+                    attending,
+                    dish: attending ? dish : null
+                }]);
+
+            if (error) {
+                alert("Error saving RSVP");
+                return;
+            }
+
+            // Only update dish count if attending
+            if (attending) {
+                const {
+                    error: updateError
+                } = await supabaseClient.rpc("increment_dish_count", {
+                    dish_name_input: dish
+                });
+
+                if (updateError) {
+                    alert("Dish already taken!");
+                    return;
+                }
+            }
+
+            alert("🎉 RSVP Submitted!");
+
+            document.getElementById("name").value = "";
+            document.getElementById("phone").value = "";
+            document.getElementById("dish").value = "";
+
+            loadDishes();
+        }
+
+        loadDishes();
+    </script>
+
+</body>
+
+</html>
